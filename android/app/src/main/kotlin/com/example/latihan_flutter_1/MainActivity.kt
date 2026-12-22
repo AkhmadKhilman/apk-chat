@@ -1,4 +1,4 @@
-package com.example.apk_chat
+package com.example.latihan_flutter_1
 
 import io.flutter.embedding.android.FlutterActivity
 

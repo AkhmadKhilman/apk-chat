@@ -4,7 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 // import 'package:latihan_flutter_1/fcm_token_widget.dart';
 import 'package:latihan_flutter_1/firebase_options.dart';
-import 'package:latihan_flutter_1/info_widget.dart';
+import 'package:latihan_flutter_1/widgets/info_widget.dart';
 import 'package:latihan_flutter_1/notification_service.dart';
 import 'package:latihan_flutter_1/screens/dashboard_screen.dart';
 

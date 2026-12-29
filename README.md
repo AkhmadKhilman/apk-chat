@@ -2,7 +2,7 @@
 
 Repositori ini berisi implementasi aplikasi Flutter yang mengintegrasikan **Firebase Authentication**, **Firebase Cloud Messaging (FCM)**, dan **REST API Backend (`notification_api`)**.
 
-Aplikasi ini mendemonstrasikan alur autentikasi pengguna (Login & Logout), manajemen _state_ sesi secara _real-time_, sinkronisasi profil pengguna & registrasi perangkat (_device_) secara otomatis ke database MySQL via REST API menggunakan **Firebase ID Token (Bearer Token)**, Kotak Masuk (_Inbox_) notifikasi dengan status baca (_read receipts_), serta penerimaan _push notification_ pada berbagai kondisi siklus hidup aplikasi (_Foreground_, _Background_, dan _Terminated_).
+Aplikasi ini mengintegrasikan autentikasi pengguna, sinkronisasi profil dan perangkat ke MySQL melalui REST API, Kotak Masuk notifikasi, serta fitur **chat pribadi antarpengguna**. Fitur chat mencakup pencarian kontak, daftar percakapan, pengiriman pesan, status pesan (sending/sent/delivered/read), status online/terakhir dilihat, pemuatan pesan lama, dan notifikasi pesan baru melalui FCM. Dokumentasi ini mencakup pengembangan Materi 9 dan Materi 10.
 
 ---
 
@@ -45,24 +45,48 @@ Untuk masuk ke dalam aplikasi, silakan gunakan akun percobaan berikut:
 - **Halaman Detail & Read Receipt (`NotificationDetailScreen`):** Ketika notifikasi di-klik (baik dari _push notification_ maupun dari Kotak Masuk), aplikasi membuka halaman detail yang menampilkan `title`, `body`, serta seluruh _data payload_, sekaligus mengirim laporan `PATCH /api/me/notifications/<id>/read` ke backend agar status **"Dibaca"** langsung ter-update di Web Admin.
 - **Topic Subscription:** Perangkat otomatis berlangganan (_subscribe_) ke topik `kelas` untuk mendukung pengiriman pesan massal (_broadcast_).
 
+
+### 💬 Fitur Chat (Materi 10)
+
+- **Daftar Percakapan (`ChatListScreen`):** Menampilkan percakapan pengguna, pesan terakhir, waktu pesan, status centang pesan terkirim, dan jumlah pesan yang belum dibaca. Daftar mendukung pencarian lokal serta _pull-to-refresh_.
+- **Pencarian Kontak (`ContactsScreen`):** Mencari pengguna lain berdasarkan nama, email, atau NIM, kemudian membuka atau membuat percakapan pribadi.
+- **Ruang Chat (`ChatRoomScreen`):** Menampilkan gelembung pesan dengan ekor, latar bermotif, pemisah tanggal, waktu pesan, serta dukungan memuat pesan lama menggunakan pagination berbasis ID.
+- **Status Pesan:** `sending` (sedang dikirim), `failed` (gagal dan dapat dikirim ulang), `sent` (tersimpan di server), `delivered` (sampai di perangkat penerima), dan `read` (sudah dibaca). Status `delivered` dan `read` dihitung menggunakan penanda ID pesan terakhir, bukan menyimpan status satu per satu pada setiap pesan.
+- **Optimistic UI & Idempotensi:** Pesan langsung ditampilkan sebelum server menjawab. Setiap pesan membawa `client_id` unik agar permintaan kirim ulang tidak membuat pesan duplikat.
+- **Pembaruan Pesan:** REST API menjadi jalur utama untuk mengirim dan mengambil pesan. FCM memberi sinyal ketika ada pesan baru atau status baca berubah, sedangkan ruang chat melakukan polling setiap 5 detik sebagai mekanisme cadangan.
+- **Status Kehadiran:** Menampilkan status **Online** atau waktu terakhir dilihat berdasarkan `users.last_seen_at` yang diperbarui oleh backend.
+- **Aksi Telepon:** Tombol telepon membuka aplikasi Telepon perangkat menggunakan package `url_launcher`.
+- **Integrasi Notifikasi:** Notifikasi pesan baru dapat membuka ruang chat terkait. Ketika ruang chat yang sesuai sedang dibuka, notifikasi tidak perlu menampilkan pop-up duplikat.
+- **Dashboard Materi 10:** Dashboard diperbarui dengan sapaan pengguna, kartu Chat dan badge belum dibaca, statistik, Aktivitas Terbaru, Aksi Cepat, serta menu informasi akun dan Logout.
+
+
 ---
 
 ## 🏗️ Arsitektur & Alur Sistem
 
-Aplikasi menerapkan arsitektur berlapis (**Screen (UI) → ApiService → http → Backend API**) sehingga komponen antarmuka terpisah dari logika jaringan dan pemrosesan JSON.
+Aplikasi Flutter menggunakan arsitektur berlapis: **Screen/Widget → ApiService atau NotificationService → REST API/FCM → Backend Flask → MySQL**. Layar tidak memanggil `http` secara langsung. `ApiService` menjadi pintu terpusat untuk request REST, header Bearer, parsing JSON, timeout, dan penanganan error. `NotificationService` menangani siklus hidup pesan FCM.
+
+Untuk fitur chat, alurnya adalah:
 
 ```text
-┌───────────────────┐   HTTP + JSON (Bearer)   ┌────────────────────────┐      ┌─────────┐
-│  Aplikasi Flutter │ ───────────────────────► │  notification_api      │ ───► │  MySQL  │
-│  (login_firebase) │ ◄─────────────────────── │  (Flask)  /api/me/...  │ ◄─── │         │
-└───────────────────┘                          │                        │      └─────────┘
-         ▲                                     │  Web Admin  /api/...   │
-         │ Push Notification                   └───────────┬────────────┘
-         │                                                 │ POST messages:send
-         │                                     ┌───────────▼────────────┐
-         └──────────────────────────────────── │ Firebase Cloud Messaging│
-                                               └────────────────────────┘
+DashboardScreen
+   │ kartu/ikon Chat
+   ▼
+ChatListScreen ── tombol + ──► ContactsScreen
+   │                              │ pilih kontak
+   │ ketuk percakapan              │ POST /api/me/chats
+   ▼                              ▼
+ChatRoomScreen ◄────────────── percakapan dibuat/dibuka
+   │
+   ├── REST API: kirim & ambil pesan ──► Flask Chat API ──► MySQL
+   │
+   ├── polling setiap 5 detik (cadangan)
+   │
+   └── FCM: sinyal pesan baru/status baca ◄── Backend ── Firebase Cloud Messaging
 ```
+
+MySQL merupakan sumber kebenaran riwayat chat. Pesan disimpan di server sebelum push dikirim, sehingga kegagalan push tidak menghilangkan pesan. Ketika aplikasi menerima sinyal FCM, aplikasi mengambil data pesan terbaru melalui REST API. FCM bukan jalur penyimpanan pesan.
+
 
 ---
 
@@ -78,6 +102,7 @@ Aplikasi menerapkan arsitektur berlapis (**Screen (UI) → ApiService → http �
   - `firebase_messaging` (Menerima pesan FCM, mengambil & memperbarui token, serta mendeteksi klik notifikasi)
   - `flutter_local_notifications` (Menampilkan notifikasi lokal saat aplikasi _foreground_)
   - `http` (Komunikasi REST API `GET`, `POST`, `PUT`, `PATCH`, `DELETE`)
+  - `url_launcher` (Membuka aplikasi Telepon dari ruang chat)
 
 ---
 
@@ -89,14 +114,23 @@ Aplikasi menerapkan arsitektur berlapis (**Screen (UI) → ApiService → http �
 | :------------------------: | :--------------------------------: |
 | ![Login](assets/login.png) | ![Dashboard](assets/dashboard.png) |
 
-### 2. Hasil Pengujian Penerimaan Notifikasi (3 Skenario)
+### 2. Bukti Antarmuka Fitur Chat (Materi 10)
+
+Tiga tangkapan layar berikut menunjukkan alur antarmuka yang telah dibuat pada aplikasi:
+
+| Dashboard | Pilih Kontak | Daftar Chat |
+| :---: | :---: | :---: |
+| ![Dashboard Materi 10](assets/chat-dashboard.webp) | ![Pilih Kontak](assets/chat-contacts.webp) | ![Daftar Chat](assets/chat-list.webp) |
+| _Dashboard dengan profil dan akses menu Chat._ | _Halaman pencarian kontak berdasarkan nama, email, atau NIM._ | _Halaman Chat dalam kondisi belum memiliki percakapan._ |
+
+### 3. Hasil Pengujian Penerimaan Notifikasi (3 Skenario)
 
 |            1. Aplikasi Dibuka (_Foreground_)            |         2. Aplikasi Latar Belakang (_Background_)          |                3. Aplikasi Tertutup (_Terminated_)                |
 | :-----------------------------------------------------: | :--------------------------------------------------------: | :---------------------------------------------------------------: |
 |       ![Foreground](assets/notif_foreground.png)        |        ![Background](assets/notif_background.jpeg)         |            ![Terminated](assets/notif_terminated.jpeg)            |
 | _Pop-up notifikasi muncul saat aplikasi aktif di layar_ | _Notifikasi masuk di status bar saat aplikasi di-minimize_ | _Notifikasi tetap masuk meski aplikasi di-swipe dari Recent Apps_ |
 
-### 3. Integrasi Web Admin: Auto-Registrasi User & Device
+### 4. Integrasi Web Admin: Auto-Registrasi User & Device
 
 Pengguna yang menginstal aplikasi dan melakukan login pada perangkat masing-masing akan otomatis terdaftar ke dalam sistem tanpa input manual di server. Data profil pengguna (`POST /api/me/login`) dan token perangkat (`POST /api/me/devices`) langsung tersinkronisasi ke Web Admin:
 
@@ -105,7 +139,7 @@ Pengguna yang menginstal aplikasi dan melakukan login pada perangkat masing-masi
 |                ![Data User](assets/web_users.png)                |                  ![Data Device](assets/web_devices.png)                  |
 | _8 pengguna sudah termasuk 7 perangkat penguji tercatat di database_ | _Setiap perangkat Android & FCM Token-nya terdaftar otomatis saat login_ |
 
-### 4. Pengujian Pengiriman Pesan ke 7 Perangkat Pengguna & Pembaruan Riwayat
+### 5. Pengujian Pengiriman Pesan ke 7 Perangkat Pengguna & Pembaruan Riwayat
 
 Pengujian pengiriman pesan dilakukan dari Web Admin menuju masing-masing perangkat pengguna yang telah terdaftar. Seluruh pesan berhasil terkirim dan dikonfirmasi dengan tangkapan layar (_screenshot_) dari 7 perangkat pengguna yang berbeda, serta status pembacaan (`Dibaca 1 / 1`) terbarui secara otomatis di halaman **Riwayat Notifikasi**:
 
@@ -176,7 +210,7 @@ flutter run --dart-define=API_BASE_URL=https://posing-populate-senior.ngrok-free
 
 ### 6. Menjalankan Unit Test Model
 
-Untuk menguji proses _parsing_ JSON (`UserProfile.fromJson` dan `AppNotification.fromJson`) tanpa memerlukan koneksi server:
+Jalankan seluruh unit test Flutter. Berdasarkan dokumentasi Materi 10, hasil pemeriksaan adalah **14/14 test lulus** (3 test lama dan 11 test tambahan untuk model, format waktu, status online, pencarian, aktivitas, serta widget gelembung):
 
 ```bash
 flutter test
@@ -198,8 +232,24 @@ Setiap permintaan dari aplikasi Flutter wajib menyertakan header `Authorization:
 | `GET`    | `/api/me/notifications`           | Mengambil daftar notifikasi Kotak Masuk (`?unread=1` untuk filter) | `InboxScreen`, `DashboardScreen`    |
 | `PATCH`  | `/api/me/notifications/<id>/read` | Menandai satu notifikasi sebagai sudah dibaca                      | `NotificationDetailScreen`          |
 | `PATCH`  | `/api/me/notifications/read-all`  | Menandai seluruh notifikasi di Kotak Masuk sebagai sudah dibaca    | `InboxScreen`                       |
+| `GET`    | `/api/me/contacts?search=`        | Mencari pengguna yang dapat diajak chat                            | `ContactsScreen`                    |
+| `GET`    | `/api/me/chats`                   | Mengambil daftar percakapan dan jumlah pesan belum dibaca          | `ChatListScreen`                    |
+| `POST`   | `/api/me/chats`                   | Membuka atau membuat percakapan dengan pengguna lain               | `ContactsScreen`                    |
+| `GET`    | `/api/me/chats/<id>/messages`     | Mengambil pesan; mendukung `after_id` dan `before_id`              | `ChatRoomScreen`                    |
+| `POST`   | `/api/me/chats/<id>/messages`     | Mengirim pesan ke percakapan                                       | `ChatRoomScreen`                    |
+| `PATCH`  | `/api/me/chats/<id>/read`         | Menandai pesan percakapan sebagai sudah dibaca                     | `ChatRoomScreen`                    |
 
 ---
+
+## 🗄️ Database Chat
+
+Materi 10 menambahkan tiga tabel untuk mendukung percakapan:
+
+- `conversations`: menyimpan ruang percakapan, termasuk jenis `private` atau `group`.
+- `conversation_members`: menyimpan anggota percakapan serta penanda pesan terakhir yang sudah diterima/dibaca.
+- `messages`: menyimpan isi pesan, pengirim, waktu, dan `client_id` untuk mencegah duplikasi saat pengiriman ulang.
+
+Tabel `users` juga mendapat kolom `last_seen_at` untuk status Online/terakhir dilihat. Tabel `devices` yang sudah digunakan pada Materi 9 tetap dipakai untuk menyimpan token FCM. Skema chat ditambahkan melalui `notification_api/schema_chat.sql` dan dijalankan saat inisialisasi database baru.
 
 ## 📂 Struktur Kode
 
@@ -207,21 +257,32 @@ Setiap permintaan dari aplikasi Flutter wajib menyertakan header `Authorization:
 lib/
 ├── api/
 │   ├── api_config.dart              # Konfigurasi Base URL (--dart-define) & timeout request
-│   └── api_service.dart             # HTTP client terpusat, injeksi Bearer token, & penanganan ApiException
+│   └── api_service.dart             # HTTP client terpusat, Bearer token, ApiException; termasuk API chat
 ├── models/
-│   ├── user_profile.dart            # Model data profil pengguna (fromJson)
-│   └── app_notification.dart        # Model data notifikasi Kotak Masuk & pagination
+│   ├── user_profile.dart            # Model profil pengguna
+│   ├── app_notification.dart        # Model notifikasi Kotak Masuk & pagination
+│   ├── chat.dart                    # ChatUser, ChatMessage, Conversation, MessageStatus, dan model respons
+│   └── activity.dart                # Model Aktivitas Terbaru Dashboard
 ├── screens/
-│   ├── dashboard_screen.dart        # Halaman utama: sinkronisasi login/device, ringkasan profil, & badge notif
-│   ├── profile_screen.dart          # Form edit profil dengan validasi lokal & server (fieldErrors)
-│   └── inbox_screen.dart            # Daftar Kotak Masuk, filter belum dibaca, pull-to-refresh, & read-all
-├── main.dart                        # Entry point, inisialisasi Firebase, & AuthWrapper dengan ValueKey(uid)
+│   ├── dashboard_screen.dart        # Dashboard, profil, Chat, statistik, aktivitas, dan aksi cepat
+│   ├── profile_screen.dart          # Form edit profil dengan validasi lokal & server
+│   ├── inbox_screen.dart            # Kotak Masuk notifikasi, filter, refresh, dan read-all
+│   ├── chat_list_screen.dart        # Daftar percakapan dan pencarian lokal
+│   ├── contacts_screen.dart         # Pencarian kontak dan mulai chat
+│   └── chat_room_screen.dart        # Ruang chat, optimistic UI, polling, push, pagination, status, telepon
+├── utils/
+│   └── chat_format.dart             # Format jam dan tanggal Indonesia
+├── widgets/
+│   ├── chat_widgets.dart            # Avatar, status centang, gelembung pesan, label tanggal
+│   ├── chat_background.dart         # Latar chat bermotif dengan CustomPainter
+│   └── dashboard_widgets.dart       # Kartu, statistik, aktivitas, dan aksi cepat Dashboard
+├── main.dart                        # Entry point, Firebase, AuthWrapper, navigatorKey, dan tema hijau
 ├── firebase_options.dart            # Konfigurasi proyek Firebase (hasil FlutterFire CLI)
-├── notification_service.dart        # Service inti FCM: izin, token, topic, stream foreground, & token refresh
-├── notification_detail_screen.dart  # Halaman detail notifikasi & pelaporan otomatis status dibaca (markAsRead)
-└── fcm_token_card.dart              # Widget kartu di Dashboard untuk melihat dan menyalin FCM Token
+├── notification_service.dart        # Service FCM dan navigasi notifikasi ke ruang chat
+├── notification_detail_screen.dart  # Detail notifikasi & pelaporan status dibaca
+└── fcm_token_card.dart              # Widget untuk melihat dan menyalin FCM Token
 test/
-└── widget_test.dart                 # Unit test untuk parsing JSON model UserProfile & AppNotification
+└── chat_test.dart                   # Unit test model chat, format, status online, pencarian, aktivitas, dan widget
 ```
 
 ---

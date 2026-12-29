@@ -43,10 +43,8 @@ Untuk masuk ke dalam aplikasi, silakan gunakan akun percobaan berikut:
   - **Background (Aplikasi di Latar Belakang):** Ditangani otomatis oleh sistem Android melalui _notification channel_ `high_importance_channel`.
   - **Terminated (Aplikasi Tertutup):** Tetap mampu menerima notifikasi dari sistem meskipun aplikasi telah ditutup (_swiped_ dari _Recent Apps_).
 - **Halaman Detail & Read Receipt (`NotificationDetailScreen`):** Ketika notifikasi di-klik (baik dari _push notification_ maupun dari Kotak Masuk), aplikasi membuka halaman detail yang menampilkan `title`, `body`, serta seluruh _data payload_, sekaligus mengirim laporan `PATCH /api/me/notifications/<id>/read` ke backend agar status **"Dibaca"** langsung ter-update di Web Admin.
-- **Topic Subscription:** Perangkat otomatis berlangganan (_subscribe_) ke topik `kelas` untuk mendukung pengiriman pesan massal (_broadcast_).
 
-
-### 💬 Fitur Chat (Materi 10)
+### 💬 Fitur Chat
 
 - **Daftar Percakapan (`ChatListScreen`):** Menampilkan percakapan pengguna, pesan terakhir, waktu pesan, status centang pesan terkirim, dan jumlah pesan yang belum dibaca. Daftar mendukung pencarian lokal serta _pull-to-refresh_.
 - **Pencarian Kontak (`ContactsScreen`):** Mencari pengguna lain berdasarkan nama, email, atau NIM, kemudian membuka atau membuat percakapan pribadi.
@@ -57,8 +55,7 @@ Untuk masuk ke dalam aplikasi, silakan gunakan akun percobaan berikut:
 - **Status Kehadiran:** Menampilkan status **Online** atau waktu terakhir dilihat berdasarkan `users.last_seen_at` yang diperbarui oleh backend.
 - **Aksi Telepon:** Tombol telepon membuka aplikasi Telepon perangkat menggunakan package `url_launcher`.
 - **Integrasi Notifikasi:** Notifikasi pesan baru dapat membuka ruang chat terkait. Ketika ruang chat yang sesuai sedang dibuka, notifikasi tidak perlu menampilkan pop-up duplikat.
-- **Dashboard Materi 10:** Dashboard diperbarui dengan sapaan pengguna, kartu Chat dan badge belum dibaca, statistik, Aktivitas Terbaru, Aksi Cepat, serta menu informasi akun dan Logout.
-
+- **Dashboard :** Dashboard diperbarui dengan sapaan pengguna, kartu Chat dan badge belum dibaca, statistik, Aktivitas Terbaru, Aksi Cepat, serta menu informasi akun dan Logout.
 
 ---
 
@@ -87,7 +84,6 @@ ChatRoomScreen ◄────────────── percakapan dibuat/d
 
 MySQL merupakan sumber kebenaran riwayat chat. Pesan disimpan di server sebelum push dikirim, sehingga kegagalan push tidak menghilangkan pesan. Ketika aplikasi menerima sinyal FCM, aplikasi mengambil data pesan terbaru melalui REST API. FCM bukan jalur penyimpanan pesan.
 
-
 ---
 
 ## 🛠️ Teknologi yang Digunakan
@@ -114,14 +110,14 @@ MySQL merupakan sumber kebenaran riwayat chat. Pesan disimpan di server sebelum 
 | :------------------------: | :--------------------------------: |
 | ![Login](assets/login.png) | ![Dashboard](assets/dashboard.png) |
 
-### 2. Bukti Antarmuka Fitur Chat (Materi 10)
+### 2. Bukti Antarmuka Fitur Chat
 
 Tiga tangkapan layar berikut menunjukkan alur antarmuka yang telah dibuat pada aplikasi:
 
-| Dashboard | Pilih Kontak | Daftar Chat |
-| :---: | :---: | :---: |
-| ![Dashboard Materi 10](assets/chat-dashboard.webp) | ![Pilih Kontak](assets/chat-contacts.webp) | ![Daftar Chat](assets/chat-list.webp) |
-| _Dashboard dengan profil dan akses menu Chat._ | _Halaman pencarian kontak berdasarkan nama, email, atau NIM._ | _Halaman Chat dalam kondisi belum memiliki percakapan._ |
+|                     Dashboard                      |                         Pilih Kontak                          |                       Daftar Chat                       |
+| :------------------------------------------------: | :-----------------------------------------------------------: | :-----------------------------------------------------: |
+| ![Dashboard Materi 10](assets/chat-dashboard.webp) |          ![Pilih Kontak](assets/chat-contacts.webp)           |          ![Daftar Chat](assets/chat-list.webp)          |
+|   _Dashboard dengan profil dan akses menu Chat._   | _Halaman pencarian kontak berdasarkan nama, email, atau NIM._ | _Halaman Chat dalam kondisi belum memiliki percakapan._ |
 
 ### 3. Hasil Pengujian Penerimaan Notifikasi (3 Skenario)
 
@@ -134,24 +130,23 @@ Tiga tangkapan layar berikut menunjukkan alur antarmuka yang telah dibuat pada a
 
 Pengguna yang menginstal aplikasi dan melakukan login pada perangkat masing-masing akan otomatis terdaftar ke dalam sistem tanpa input manual di server. Data profil pengguna (`POST /api/me/login`) dan token perangkat (`POST /api/me/devices`) langsung tersinkronisasi ke Web Admin:
 
-|                   Data User Terdaftar Otomatis                   |                      Data Device Terdaftar Otomatis                      |
-| :--------------------------------------------------------------: | :----------------------------------------------------------------------: |
-|                ![Data User](assets/web_users.png)                |                  ![Data Device](assets/web_devices.png)                  |
+|                     Data User Terdaftar Otomatis                     |                      Data Device Terdaftar Otomatis                      |
+| :------------------------------------------------------------------: | :----------------------------------------------------------------------: |
+|                  ![Data User](assets/web_users.png)                  |                  ![Data Device](assets/web_devices.png)                  |
 | _8 pengguna sudah termasuk 7 perangkat penguji tercatat di database_ | _Setiap perangkat Android & FCM Token-nya terdaftar otomatis saat login_ |
 
 ### 5. Pengujian Pengiriman Pesan ke 7 Perangkat Pengguna & Pembaruan Riwayat
 
 Pengujian pengiriman pesan dilakukan dari Web Admin menuju masing-masing perangkat pengguna yang telah terdaftar. Seluruh pesan berhasil terkirim dan dikonfirmasi dengan tangkapan layar (_screenshot_) dari 7 perangkat pengguna yang berbeda, serta status pembacaan (`Dibaca 1 / 1`) terbarui secara otomatis di halaman **Riwayat Notifikasi**:
 
-|    Respon Pengguna 1 (Deny Dermawan)    |    Respon Pengguna 2 (Chaerul Azriel Ardiansyah)     |   Respon Pengguna 3 (Rafly Kurniawan)    |     Respon Pengguna 4 (Raihan Nauval Aldrian)     |
-| :-------------------------------------: | :---------------------------------------: | :--------------------------------------: | :---------------------------------------: |
-|   ![User 1](assets/bukti_user_1.jpeg)   |    ![User 2](assets/bukti_user_2.jpeg)    |   ![User 3](assets/bukti_user_3.jpeg)    |    ![User 4](assets/bukti_user_4.jpeg)    |
-| _Notifikasi masuk di HP Deny (`07:53`)_ | _Notifikasi masuk di HP Azriel (`21:23`)_ | _Notifikasi masuk di HP Rafly (`20:38`)_ | _Notifikasi masuk di HP Raihan (`20:27`)_ |
+|    Respon Pengguna 1 (Deny Dermawan)    | Respon Pengguna 2 (Chaerul Azriel Ardiansyah) |   Respon Pengguna 3 (Rafly Kurniawan)    | Respon Pengguna 4 (Raihan Nauval Aldrian) |
+| :-------------------------------------: | :-------------------------------------------: | :--------------------------------------: | :---------------------------------------: |
+|   ![User 1](assets/bukti_user_1.jpeg)   |      ![User 2](assets/bukti_user_2.jpeg)      |   ![User 3](assets/bukti_user_3.jpeg)    |    ![User 4](assets/bukti_user_4.jpeg)    |
+| _Notifikasi masuk di HP Deny (`07:53`)_ |   _Notifikasi masuk di HP Azriel (`21:23`)_   | _Notifikasi masuk di HP Rafly (`20:38`)_ | _Notifikasi masuk di HP Raihan (`20:27`)_ |
 
-
-|       Respon Pengguna 5 (M. Ilham Muttaqiem)       |     Respon Pengguna 6 (Rinda Danar Madanti)      |     Respon Pengguna 7 (Ilham Budi Handika)     |          Pembaruan Riwayat di Web Admin          |
-| :-----------------------------------------: | :--------------------------------------: | :--------------------------------------: | :----------------------------------------------: |
-|     ![User 5](assets/bukti_user_5.jpeg)     |   ![User 6](assets/bukti_user_6.jpeg)    |   ![User 7](assets/bukti_user_7.jpeg)    |      ![Riwayat Web](assets/web_history.png)      |
+|    Respon Pengguna 5 (M. Ilham Muttaqiem)    | Respon Pengguna 6 (Rinda Danar Madanti)  | Respon Pengguna 7 (Ilham Budi Handika)  |          Pembaruan Riwayat di Web Admin          |
+| :------------------------------------------: | :--------------------------------------: | :-------------------------------------: | :----------------------------------------------: |
+|     ![User 5](assets/bukti_user_5.jpeg)      |   ![User 6](assets/bukti_user_6.jpeg)    |   ![User 7](assets/bukti_user_7.jpeg)   |      ![Riwayat Web](assets/web_history.png)      |
 | _Notifikasi masuk di HP Muttaqiem (`20:20`)_ | _Notifikasi masuk di HP Rinda (`20:19`)_ | _Notifikasi masuk di HP Budi (`21:45`)_ | _Status `1 ok` & indikator `Dibaca 1 / 1` aktif_ |
 
 ## 🚀 Cara Instalasi dan Penggunaan (Untuk Developer)
